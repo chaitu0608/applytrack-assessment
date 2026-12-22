@@ -12,7 +12,9 @@ When you apply to many internships and jobs, the details end up scattered across
 
 ApplyTrack answers these on one dashboard.
 
-![Dashboard](docs/screenshots/dashboard.png)
+![Dashboard with fictitious demo data](docs/screenshots/dashboard.png)
+
+*Demo data: the applications shown, including the Frigga Cloud interview, are fictitious.*
 
 ---
 
@@ -144,7 +146,7 @@ All `/api/applications` routes need `Authorization: Bearer <token>`.
 **Prerequisites:** Node.js 22.22+ (or 24.15+; some dependencies do not support older versions) and a MongoDB database, either local (`mongodb://127.0.0.1:27017`) or a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster.
 
 ```bash
-git clone https://github.com/chaitu0608/applytrack.git
+git clone <repository-url> applytrack
 cd applytrack
 npm install && npm run install:all   # root tools + server and client dependencies
 ```
@@ -161,7 +163,7 @@ Then edit `server/.env`:
 |---|---|---|
 | `PORT` | `5000` | API port |
 | `MONGO_URI` | `mongodb://127.0.0.1:27017/applytrack` | MongoDB connection string |
-| `JWT_SECRET` | any long random string | Signs login tokens (required in production) |
+| `JWT_SECRET` | any long random string | Signs login tokens. In production the API refuses to start if this is missing or still the example value |
 | `JWT_EXPIRES_IN` | `7d` | Token lifetime |
 | `CLIENT_ORIGIN` | `http://localhost:5173` | Allowed CORS origin(s), comma-separated |
 | `TRUST_PROXY` | `1` | Optional. Number of reverse proxies in front of the API, so rate limiting counts each visitor separately. Defaults to 1 in production, 0 otherwise |
@@ -180,7 +182,7 @@ npm run dev:server     # API on http://localhost:5000
 npm run dev:client     # React app on http://localhost:5173 (proxies /api to :5000)
 ```
 
-Optional — load demo data (user `demo@applytrack.dev` / `demo12345`):
+Optional — load fictitious demo data (user `demo@applytrack.dev` / `demo12345`):
 
 ```bash
 npm run seed
@@ -203,7 +205,7 @@ GitHub Actions is set up to run the same three checks on every push (`.github/wo
 
 **CI status:** CI was not run. The same commands pass locally from a clean copy.
 
-**API tests (22)** — `server/tests/` — run against a throwaway **in-memory MongoDB**, so they never touch real data. They check both the HTTP response and what was actually written to the database:
+**API tests (25)** — `server/tests/` — run against a throwaway **in-memory MongoDB**, so they never touch real data. They check both the HTTP response and what was actually written to the database:
 
 - register (password hashed, never returned), duplicate email (409), invalid input (400 with field details)
 - login success / wrong password, `/me` with valid, missing and garbage tokens
@@ -214,11 +216,12 @@ GitHub Actions is set up to run the same three checks on every push (`.github/wo
 - **data isolation:** user B cannot read, edit, delete or list user A's applications
 - stats: per-status counts, response-rate maths, follow-ups excluding closed applications
 - dates: null and empty dates, follow-up before applied date rejected (also on partial updates), follow-ups due today
+- configuration: production refuses a missing or example `JWT_SECRET`
 - malformed IDs, malformed JSON, malformed URLs, oversized bodies, over-long passwords, unknown routes
 
 **UI tests (13)** — `client/src/__tests__/` — form validation rules, form blocks submission when invalid, submits a clean payload, pre-fills when editing, shows server errors; date helpers in different time zones; session restore when the API is down or rejects the token; dashboard ignores out-of-date responses and steps back from a page that no longer exists.
 
-**Browser check** — a Playwright script drove the production build with a real, temporary MongoDB: register, login (including a wrong password), create, edit, clear a date, search, filter, sort, paginate, change status, delete and cancel delete, logout, an invalid token, the API going down and coming back, and a 375 px wide screen. All of these passed on 22 Dec 2026. The screenshots below are from an earlier run.
+**Browser check** — a Playwright script drove the production build with a real, temporary MongoDB: register, login (including a wrong password), create, edit, clear a date, search, filter, sort, paginate, change status, delete and cancel delete, logout, an invalid token, the API going down and coming back, and a 375 px wide screen. All of these passed on 22 Dec 2026. The screenshots below come from a separate, shorter script run the same day.
 
 ### Bugs found and fixed during testing
 
@@ -230,6 +233,7 @@ GitHub Actions is set up to run the same three checks on every push (`.github/wo
 - **Dates showed one day early** for users west of UTC, and the default "Applied on" date was yesterday during the early morning in India.
 - **Oversized requests returned 500** instead of 413.
 - **Long passwords were silently cut off** at bcrypt's 72-byte limit; they are now rejected.
+- **Production accepted the example `JWT_SECRET`** published in `.env.example`, which would have let anyone forge logins. The API now refuses to start with it.
 - **Rate limiting treated all visitors as one** behind a reverse proxy; see `TRUST_PROXY`.
 - **Wishlist items showed “Applied on …”** for jobs not applied to yet; they now show “Saved on …”.
 
@@ -237,13 +241,15 @@ GitHub Actions is set up to run the same three checks on every push (`.github/wo
 
 ## Screenshots
 
+> **Demo data.** Every application shown, including the Frigga Cloud interview, is fictitious sample data from `server/src/seed.js` or the browser script. None of it reflects a real application, interview, offer or rejection, or any link with the companies named.
+
 | Dashboard | Login with error |
 |---|---|
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Login](docs/screenshots/login.png) |
+| ![Dashboard with demo data](docs/screenshots/dashboard.png) | ![Login with a demo account](docs/screenshots/login.png) |
 
 | Form validation | Filtered by “Interview” |
 |---|---|
-| ![Validation](docs/screenshots/form-validation.png) | ![Filter](docs/screenshots/filter-interview.png) |
+| ![Form validation over demo data](docs/screenshots/form-validation.png) | ![Filtered demo data](docs/screenshots/filter-interview.png) |
 
 ---
 

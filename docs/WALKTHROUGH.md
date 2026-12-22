@@ -25,7 +25,7 @@ Files: `models/User.js`, `controllers/auth.controller.js`, `middleware/auth.js`,
 
 1. **Register:** a `pre('save')` hook hashes the password with bcrypt. The field has `select: false`, so normal queries never return the hash.
 2. **Login:** bcrypt compares the password with the hash. A wrong email and a wrong password give the same message, so the response text doesn't reveal which emails exist.
-3. **Token:** the server signs a JWT containing the user's ID. A JWT is signed, not encrypted: anyone can read it, but changing it breaks the signature.
+3. **Token:** the server signs a JWT containing the user's ID. A JWT is signed, not encrypted: anyone can read it, but changing it breaks the signature. In production, `config/env.js` refuses to start with a missing or example signing secret.
 4. **Each request:** axios adds `Authorization: Bearer <token>`. `requireAuth` verifies it, loads the user and sets `req.user`.
 5. **Page reload:** `AuthContext` calls `/api/auth/me`. A 401 deletes the token; any other failure keeps it and offers a retry.
 
@@ -60,7 +60,7 @@ Search text goes through `useDebounce`, which waits 300 ms after typing stops. T
 
 | Files | How they work |
 |---|---|
-| `server/tests/` (22 tests) | Supertest sends requests to the Express app, backed by a temporary in-memory MongoDB that is cleared after each test. |
+| `server/tests/` (25 tests) | Supertest sends requests to the Express app, backed by a temporary in-memory MongoDB that is cleared after each test. |
 | `client/src/__tests__/` (13 tests) | React Testing Library renders components in a simulated browser. The dashboard and session tests use mocked API calls. |
 
 Run them with `npm test`. Good ones to start with:

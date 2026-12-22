@@ -1,5 +1,8 @@
 import 'dotenv/config';
 
+// Values that are visible in this repository. Anyone could use them to forge login tokens.
+const PUBLIC_SECRETS = ['dev-only-secret', 'change-me-to-a-long-random-string'];
+
 // Central place for configuration so the rest of the code never reads process.env directly.
 const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
@@ -17,8 +20,8 @@ const env = {
     .filter(Boolean),
 };
 
-if (env.nodeEnv === 'production' && env.jwtSecret === 'dev-only-secret') {
-  throw new Error('JWT_SECRET must be set in production');
+if (env.nodeEnv === 'production' && PUBLIC_SECRETS.includes(env.jwtSecret.trim())) {
+  throw new Error('JWT_SECRET must be set to a private random value in production');
 }
 
 export default env;
