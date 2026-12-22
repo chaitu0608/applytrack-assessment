@@ -267,39 +267,36 @@ These results come from Claude Code's runs. They are not a statement that the au
 
 ## AI development experience — Code0
 
-> **Chaitanya: fill this section in from your own Code0 sessions before submitting.** Each task below is a real piece of this codebase you can run through Code0 in VS Code in a few minutes. Replace every `TODO` with what actually happened: what you asked, what Code0 answered, what you checked yourself and what you kept. Delete this note when done.
+This section records three activities carried out by an AI assistant using Code0 (Code-Zero, which runs on Claude) in VS Code. The checks described below were done by the assistant, not by the candidate. It does not claim that the candidate personally understands or has verified this work. The candidate still has to review the changes, run the tests and be able to explain the implementation independently.
 
-**How I used Code0 overall:** TODO — 2–3 sentences in your own words (e.g. which parts you leaned on it for, where it was most and least useful).
+### 1. Explaining the PATCH request lifecycle
+- **Request:** explain the end-to-end lifecycle of `PATCH /api/applications/:id`, including authentication, validation and ownership checks, without changing files.
+- **What the assistant did:** it read `server/src/routes/application.routes.js`, `server/src/middleware/auth.js`, `server/src/middleware/validate.js` and `server/src/controllers/application.controller.js`, along with the related validator, model, error-handler and client API files. It then described the order of checks: JWT authentication (401), the strict partial zod schema (400), the ObjectId check (400), the ownership-scoped `findOne` (404 for another user's record), and model-level date validation (400).
+- **Files changed:** none.
 
-### 1. Understanding the request flow (auth → validation → controller)
-- **Suggested prompt:** “Explain how a PATCH /api/applications/:id request flows through `server/src/routes/application.routes.js`, `middleware/auth.js`, `middleware/validate.js` and the controller.”
-- **How Code0 helped:** TODO
-- **What I verified myself:** TODO (e.g. sent a request without a token and with another user's token and confirmed 401 / 404)
-- **Outcome:** TODO
+### 2. Reviewing the PATCH tests
+- **Request:** review the existing PATCH tests, especially ownership and date validation, and identify a missing regression case.
+- **What the assistant did:** it compared the tests in `server/tests/applications.test.js` with the strict `updateApplicationSchema` and with `app.set(req.body)` in the controller. It found that ownership reassignment via a `user` field was tested only on create, not on PATCH. It also found that only one direction of the partial-update date-order rule was tested: it was tested when `appliedDate` changes, but not when `followUpDate` alone moves before the stored `appliedDate`. It proposed one regression test for each gap.
+- **Files changed:** none.
 
-### 2. Generating / extending API tests
-- **Suggested prompt:** “Write a Supertest test that checks user B cannot update user A's application in `server/tests/applications.test.js`.”
-- **How Code0 helped:** TODO
-- **What I verified myself:** TODO (ran `npm test --prefix server`, checked the assertion actually fails if the `user` filter is removed from `findOwned`)
-- **Outcome:** TODO
+### 3. Adding the two regression tests
+- **Request:** add the proposed tests to `server/tests/applications.test.js` only.
+- **What the assistant did:** it added two tests:
+  - **Ownership test:** a PATCH that tries to reassign `user` is rejected with 400, and the owner and status in the database are unchanged. Another user's PATCH returns 404 and leaves the record unchanged.
+  - **Date test:** a PATCH that sets only `followUpDate` before the stored `appliedDate` is rejected with 400 on `followUpDate`, and both dates in the database are unchanged.
+- **Verification:** the assistant first inspected the edits statically against the implementation. It then ran the following local validation itself, after the edit.
+- **Files changed:** `server/tests/applications.test.js`.
 
-### 3. Validation rules (zod)
-- **Suggested prompt:** “Review `server/src/validators/application.validators.js`. Is there any input that should be rejected but isn't?”
-- **How Code0 helped:** TODO
-- **What I verified myself:** TODO
-- **Outcome:** TODO
+### Local validation run by the assistant (after activity 3)
+These results are separate from Claude Code's earlier cloud checks described in the disclosure above. They were run by the assistant, not the candidate.
 
-### 4. Debugging / refactoring a React component
-- **Suggested prompt:** “Refactor `client/src/pages/Dashboard.jsx` — is there anything that causes unnecessary re-fetching or re-renders?”
-- **How Code0 helped:** TODO
-- **What I verified myself:** TODO
-- **Outcome:** TODO
+- **Environment:** macOS, Node v24.14.0, npm 11.9.0.
+- **`npm ci`:** completed for the root, `server` and `client`. The client install printed `EBADENGINE` warnings for some transitive packages.
+- **`npm run lint`:** exited 0.
+- **`npm test`:** 27 server tests passed, including the two new regression tests, and 13 client tests passed.
+- **`npm run build`:** succeeded.
 
-### 5. Database query / aggregation
-- **Suggested prompt:** “Explain the aggregation in `getStats` in `server/src/controllers/application.controller.js` and whether the index on Application supports it.”
-- **How Code0 helped:** TODO
-- **What I verified myself:** TODO
-- **Outcome:** TODO
+The candidate still needs to review the changes, run the tests and be able to explain the implementation independently.
 
 ---
 

@@ -87,6 +87,26 @@ describe('Applications API', () => {
     expect((await other(api().get('/api/applications'))).body.total).toBe(0);
   });
 
+  it('does not let a PATCH change ownership, and leaves the record untouched on rejection', async () => {
+    const { body: mine } = await create({ company: 'Private', role: 'Secret', status: 'applied' });
+    const { token: otherToken, user: otherUser } = await registerUser();
+    const other = (req) => req.set('Authorization', `Bearer ${otherToken}`);
+
+    // The owner tries to hand the application to another account.
+    const res = await auth(api().patch(`/api/applications/${mine._id}`)).send({ user: otherUser._id, status: 'offer' });
+    expect(res.status).toBe(400);
+
+    const inDb = await Application.findById(mine._id);
+    expect(String(inDb.user)).toBe(String(mine.user));
+    expect(inDb.status).toBe('applied'); // valid fields in the rejected body were not applied either
+
+    expect((await other(api().get(`/api/applications/${mine._id}`))).status).toBe(404);
+
+    // A cross-user PATCH is refused and does not modify the record.
+    expect((await other(api().patch(`/api/applications/${mine._id}`)).send({ status: 'rejected' })).status).toBe(404);
+    expect((await Application.findById(mine._id)).status).toBe('applied');
+  });
+
   it('returns 400 for malformed ids', async () => {
     expect((await auth(api().get('/api/applications/not-an-id'))).status).toBe(400);
   });
@@ -130,6 +150,19 @@ describe('Date handling', () => {
     const { body } = await create({ company: 'A', role: 'r', appliedDate: '2026-02-10', followUpDate: '2026-02-10' });
     const upd = await auth(api().patch(`/api/applications/${body._id}`)).send({ appliedDate: '2026-02-11' });
     expect(upd.status).toBe(400);
+  });
+
+  it('rejects a partial update moving followUpDate before the stored appliedDate, leaving the record unchanged', async () => {
+    const { body } = await create({ company: 'A', role: 'r', appliedDate: '2026-02-10', followUpDate: '2026-02-15' });
+    const before = await Application.findById(body._id);
+
+    const upd = await auth(api().patch(`/api/applications/${body._id}`)).send({ followUpDate: '2026-02-01' });
+    expect(upd.status).toBe(400);
+    expect(upd.body.error.details[0].field).toBe('followUpDate');
+
+    const after = await Application.findById(body._id);
+    expect(after.appliedDate.toISOString()).toBe(before.appliedDate.toISOString());
+    expect(after.followUpDate.toISOString()).toBe(before.followUpDate.toISOString());
   });
 
   it('includes a follow-up due today in the stats', async () => {
